@@ -15,3 +15,8 @@
 4. python code에서 insert한 데이터 Web에서 볼 수 있는지 확인
 
 Database Table
+
+![테이블 설계](images/tables.png)
+
+connection_logs: 모든 사용자의 접속 기록을 관리하는 테이블
+threat_ips: 악성 사용자의 접속 기록을 따로 관리하기 위한 테이블
