@@ -19,14 +19,11 @@
 ![테이블 설계](images/tables.png)
 
 
-1. connection_logs table
-
+1. connection_logs table <br>
 ![connection logs](images/connection_logs.png)
 
-3. security_alerts table
-
+3. security_alerts table <br>
 ![security_alerts](images/security_alerts.png)
 
-5. threat_ips table
-
+5. threat_ips table <br>
 ![threat_ips](images/threat_ips.png)
