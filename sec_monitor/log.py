@@ -10,7 +10,7 @@ def test_read_log():
 
     try:
         with open(LOG_FILE, 'r') as file:
-            lines = file.readlines()[-10:] # 테스트를 위해 파일의 마지막 10줄만 읽어오기
+            lines = file.readlines()[-10:]
             for line in lines:
                 print(line.strip())
                 
