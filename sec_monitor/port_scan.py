@@ -28,9 +28,6 @@ def detect_port_scan(packet):
 
             unique_ports_count = len(scanned_ports[src_ip])
             
-            # 🚨 불필요한 중간 출력(print) 삭제됨 🚨
-            
-            # 설정한 임계치(15개)에 도달하는 딱 그 순간에만 경고 출력!
             if unique_ports_count == PORT_THRESHOLD:
                 print(f"\n[🚨 강력 경고 🚨] {src_ip}로부터 포트 스캔 공격이 의심됩니다!")
                 print(f"사유: {TIME_WINDOW}초 내에 {PORT_THRESHOLD}개 이상의 서로 다른 포트 스캔\n")
