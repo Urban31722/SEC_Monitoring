@@ -38,3 +38,59 @@
 <hr>
 
 #### log program
+
+제일 기초가 되는 코드. 순차적 테스트를 위해서 제일 처음 만든 코드이다. <br>
+테스트 내용: / 디렉터리 안에 있는 파일을 출력할 수 있는지 테스트 <br>
+file name: log.py
+```
+import os
+
+# 로그 파일 경로
+LOG_FILE = "/var/log/secure" 
+
+def test_read_log():
+    if not os.path.exists(LOG_FILE):
+        print(f"파일을 찾을 수 없습니다: {LOG_FILE}")
+        return
+
+    try:
+        with open(LOG_FILE, 'r') as file:
+            lines = file.readlines()[-10:] # 테스트를 위해 파일의 마지막 10줄만 읽어오기
+            for line in lines:
+                print(line.strip())
+                
+    except PermissionError:
+        print("읽기 권한이 없습니다. 터미널에서 관리자 권한(sudo)으로 실행해 보세요.")
+
+if __name__ == "__main__":
+    test_read_log()
+
+```
+<br><br>
+log 파일을 기반으로 DB에 로그 내용을 파싱해서 넣을 수 있는지 테스트 하는 코드이다. <br>
+file name: insert_log.py
+
+```
+def insert_to_db(data):
+    try:
+        conn = pymysql.connect(
+            host=DB_HOST,
+            user=DB_USER,
+            password=DB_PASS,
+            db=DB_NAME,
+            charset='utf8mb4'
+        )
+        cursor = conn.cursor()
+        
+        # 1. 기본 접속 로그 저장 (방명록 작성)
+        sql_log = """
+            INSERT INTO connection_logs 
+            (access_time, username, ip_address, service_type, port, status, fail_reason, raw_log) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        """
+        cursor.execute(sql_log, (
+            data['access_time'], data['username'], data['ip_address'], 
+            data['service_type'], data['port'], data['status'], 
+            data['fail_reason'], data['raw_log']
+        ))
+```
