@@ -94,3 +94,131 @@ def insert_to_db(data):
             data['fail_reason'], data['raw_log']
         ))
 ```
+<hr>
+<br>
+
+간단한 네트워크 공격 감지를 해서 프롬프트에 결과를 띄울 수 있는지 테스트 하는 코드이다. <br>
+file name: port_scan.py <br>
+```
+TIME_WINDOW = 10  # 10초 이내에
+PORT_THRESHOLD = 15  # 15개 이상의 서로 다른 포트에 접근하면 스캔으로 간주
+
+#임계치 설정 부분
+            if unique_ports_count == PORT_THRESHOLD:
+                print(f"\n[🚨 강력 경고 🚨] {src_ip}로부터 포트 스캔 공격이 의심됩니다!")
+                print(f"사유: {TIME_WINDOW}초 내에 {PORT_THRESHOLD}개 이상의 서로 다른 포트
+
+```
+결과 (kail linux 수행 명령: sudo nmap -sS 192.168.10.122) <br>
+```
+[root@LOG122 sec_monitor]# python3 port_scan
+포트 스캔 탐지를 시작합니다... (위험한 공격 발생 시에만 출력됩니다. 종료하려면 Ctrl+C)
+
+[🚨 강력 경고 🚨] 192.168.10.221로부터 포트 스캔 공격이 의심됩니다!
+사유: 10초 내에 15개 이상의 서로 다른 포트 스캔
+```
+
+file name: syn_flooding.py <br>
+
+```
+from scapy.all import sniff, IP, TCP
+
+def packet_callback(packet):
+    if packet.haslayer(IP) and packet.haslayer(TCP):
+        src_ip = packet[IP].src
+        dst_ip = packet[IP].dst
+        dst_port = packet[TCP].dport
+        tcp_flags = packet[TCP].flags
+        print(f"[플래그: {tcp_flags}] {src_ip}  --->  {dst_ip}:{dst_port}")
+
+print("네트워크 패킷 캡처를 시작합니다... (종료하려면 Ctrl+C)")
+
+# BPF(Berkeley Packet Filter) 문법을 사용해 원하는 패킷만 필터링
+# 현재 공격 타겟인 192.168.10.124의 80번 포트로 가는 패킷만 잡도록 설정
+sniff(filter="dst host 192.168.10.122 and tcp dst port 80", 
+      prn=packet_callback, 
+      store=0)
+```
+결과 (kail linux 수행명령: sudo hping3 -S -p 80 --flood --rand-source 192.168.10.122) <br>
+```
+[플래그: S] 70.111.186.176  --->  192.168.10.122:80
+[플래그: S] 228.30.178.214  --->  192.168.10.122:80
+[플래그: S] 3.141.141.77  --->  192.168.10.122:80
+[플래그: S] 156.76.82.255  --->  192.168.10.122:80
+[플래그: S] 217.182.219.22  --->  192.168.10.122:80
+```
+
+<hr>
+
+완성된 파일을 백그라운드에 자동으로 실행시킬 수 있게 하기 위해 몇가지 절차가 필요하다. <br>
+아래는 데몬으로 실행시키고 싶은 파일을 만드는 과정이다.
+```
+vi /etc/systemd/system/insert_log.service
+```
+```
+[Unit]
+Description=Insert Log Security Monitor
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/sec_monitor
+ExecStart=/usr/bin/python3 /root/sec_monitor/insert_log
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+
+```
+```
+systemctl daemon-reload
+systemctl enable insert_log.service
+systemctl start insert_log.service
+
+systemctl daemon-reload
+systemctl enable insert_network.service
+systemctl start insert_network.service
+```
+<br>
+
+<h2>위험 ip 차단 기능 구현</h2> 
+방화벽 차단을 하기 위해서 import subprocess <br><br>
+
+주요 코드
+```
+def block_ip(ip_address):
+    try:
+        # 1. 방화벽 규칙 추가 (해당 IP의 모든 접근을 Drop)
+        block_cmd = f"firewall-cmd --permanent --add-rich-rule='rule family=\"ipv4\" source address=\"{ip_address}\" drop' && firewall-cmd --reload"
+        subprocess.run(block_cmd, shell=True, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        
+        print(f"[보안 조치] 방화벽 차단 완료: {ip_address} (5회 이상 실패)")
+    except subprocess.CalledProcessError:
+        print(f"[오류] 방화벽 차단 실패: {ip_address} (권한 문제이거나 이미 차단된 IP일 수 있습니다.)")
+```
+
+결과 (터미널/방화벽 설정 파일)
+1. 터미널
+```
+DB INSERT 완료: [sshd / 실패] root @ 192.168.10.115
+[보안 조치] 방화벽 차단 완료: 192.168.10.115 (5회 이상 실패)
+```
+2. 방화벽 설정 파일
+```
+[root@log122 sec_monitor]# cat /etc/firewalld/zones/public.xml
+<?xml version="1.0" encoding="utf-8"?>
+<zone>
+  <short>Public</short>
+  <description>For use in public areas. You do not trust the other computers on networks to not harm your computer. Only selected incoming connections are accepted.</description>
+  <service name="ssh"/>
+  <service name="dhcpv6-client"/>
+  <service name="cockpit"/>
+  <port port="3306" protocol="tcp"/>
+  <rule family="ipv4">
+    <source address="192.168.10.115"/>
+    <drop/>
+  </rule>
+</zone>
+```
